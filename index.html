@@ -16,6 +16,7 @@
 <script src="js/motion.js" defer></script>
 <script src="kit/commkit.js"></script>
 <link rel="stylesheet" href="css/kw.css?v=20261127f">
+<link rel="stylesheet" href="css/repeat.css?v=1">
 </head>
 <body data-kind="speak" data-view="welcome">
 
@@ -101,6 +102,12 @@
           </div>
           <section class="dial-info" id="upnext" aria-live="polite"></section>
         </div>
+        <!-- Quick practice: opens the Listen and repeat screen (repeat.js) -->
+        <button class="rp-entry" id="rpEntry" type="button">
+          <span class="rp-entry-face" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="25" r="20" fill="#FF7A4D"/><circle cx="17" cy="22" r="5.5" fill="#fff"/><circle cx="31" cy="22" r="5.5" fill="#fff"/><circle cx="18" cy="23" r="2.6" fill="#1D1F25"/><circle cx="30" cy="23" r="2.6" fill="#1D1F25"/><path d="M18 31q6 6 12 0" fill="none" stroke="#1D1F25" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <span class="rp-entry-txt"><small class="rp-entry-tag">Quick practice</small><b>Listen and repeat</b><small id="rpEntrySub">Bolo says it, you say it back</small></span>
+          <svg class="rp-entry-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
       </div>
       <div class="actionbar"><div class="actionbar-in">
         <button type="button" class="btn secondary back-btn map-back" data-go="segments" aria-label="Back to the segments"><i data-ui="back"></i></button>
@@ -2467,6 +2474,80 @@ function init() {
 init();
 })();
 </script>
+<!-- Listen and repeat: its own full screen. Bolo says a word or sentence, the learner says it back. Logic in js/repeat.js, look in css/repeat.css -->
+<div class="rp" id="repeatView" role="dialog" aria-modal="true" aria-labelledby="rpTitle" hidden>
+  <header class="rp-top">
+    <button class="rp-x" id="rpClose" type="button" aria-label="Back to the learning path" title="Back (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="rp-prog" id="rpProg" role="progressbar" aria-label="Rounds done" aria-valuemin="0" aria-valuenow="0" aria-valuemax="8"></div>
+    <span class="rp-count" id="rpCount">1 / 8</span>
+  </header>
+
+  <div class="rp-stage" id="rpStage">
+    <h2 class="rp-title" id="rpTitle">Listen, then say it back</h2>
+    <div class="rp-scene" id="rpScene">
+      <!-- Bolo, the character. data-mood: idle | talk | listen | happy | oops -->
+      <div class="bolo" id="bolo" data-mood="idle" aria-hidden="true">
+        <svg viewBox="0 0 220 214">
+          <ellipse class="bolo-shadow" cx="106" cy="202" rx="54" ry="8"/>
+          <g class="bolo-all">
+            <ellipse cx="80" cy="190" rx="17" ry="9" fill="#E2552B"/><ellipse cx="132" cy="190" rx="17" ry="9" fill="#E2552B"/>
+            <ellipse class="bolo-arm-l" cx="31" cy="128" rx="11" ry="23" fill="#F0643A"/><ellipse class="bolo-arm-r" cx="181" cy="128" rx="11" ry="23" fill="#F0643A"/>
+            <g class="bolo-waves" fill="none" stroke="#FF7A4D" stroke-width="4" stroke-linecap="round"><path d="M192 66q9 11 0 24"/><path d="M203 56q15 21 0 44"/></g>
+            <path d="M102 32c-5-14 2-22 7-27 3 10 2 19-2 27zM98 32c-11-8-12-16-14-21 10 3 15 11 17 21z" fill="#E2552B"/>
+            <path d="M106 28c50 0 72 38 72 84 0 48-28 78-72 78s-72-30-72-78c0-46 22-84 72-84z" fill="#FF7A4D"/>
+            <ellipse cx="106" cy="142" rx="44" ry="36" fill="#FFD9C7"/>
+            <circle cx="60" cy="116" r="9" fill="#FF4F78" opacity=".32"/><circle cx="152" cy="116" r="9" fill="#FF4F78" opacity=".32"/>
+            <g class="bolo-eyes"><circle cx="82" cy="90" r="17" fill="#fff"/><circle cx="130" cy="90" r="17" fill="#fff"/>
+              <g class="bolo-pupils"><circle cx="85" cy="92" r="8" fill="#1D1F25"/><circle cx="127" cy="92" r="8" fill="#1D1F25"/><circle cx="88" cy="89" r="2.6" fill="#fff"/><circle cx="130" cy="89" r="2.6" fill="#fff"/></g></g>
+            <g class="bolo-eyes-happy" fill="none" stroke="#1D1F25" stroke-width="5" stroke-linecap="round"><path d="M68 94q14-17 28 0"/><path d="M116 94q14-17 28 0"/></g>
+            <path class="bolo-m m-smile" d="M90 116q16 14 32 0" fill="none" stroke="#1D1F25" stroke-width="4.5" stroke-linecap="round"/>
+            <g class="bolo-m m-talk"><ellipse cx="106" cy="122" rx="12" ry="10" fill="#5A1F12"/><ellipse cx="106" cy="128" rx="7" ry="4" fill="#FF6B81"/></g>
+            <circle class="bolo-m m-o" cx="106" cy="122" r="6" fill="#5A1F12"/>
+            <path class="bolo-m m-happy" d="M86 113q20 30 40 0z" fill="#5A1F12" stroke="#5A1F12" stroke-width="3" stroke-linejoin="round"/>
+            <path class="bolo-m m-oops" d="M92 124q7-8 14 0t14 0" fill="none" stroke="#1D1F25" stroke-width="4.5" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      <div class="rp-bubble">
+        <div class="rp-kind" id="rpKind">Sentence</div>
+        <p class="rp-text" id="rpText" lang="en"></p>
+        <div class="rp-tools">
+          <button class="rp-chip" id="rpSay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Hear it again</button>
+          <button class="rp-chip" id="rpSlow" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Slower</button>
+        </div>
+      </div>
+    </div>
+    <p class="rp-heard" id="rpHeard" aria-live="polite"></p>
+  </div>
+
+  <footer class="rp-dock" id="rpDock">
+    <button class="rp-mic" id="rpMic" type="button" aria-label="Start speaking" aria-keyshortcuts="Space"><span class="rp-mic-ring" aria-hidden="true"></span><svg class="ic-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><i class="ic-stop" aria-hidden="true"></i></button>
+    <div class="rp-mic-label" id="rpMicLabel"><span id="rpMicText">Tap to speak</span><kbd class="rec-key" id="rpKey">Space</kbd></div>
+    <button class="rp-skip" id="rpSkip" type="button">Can't speak now? Skip this one</button>
+  </footer>
+
+  <!-- Result of one try: slides up over the mic -->
+  <div class="rp-result" id="rpResult" role="status" hidden>
+    <div class="rp-res-in">
+      <span class="rp-res-ico" aria-hidden="true"></span>
+      <div class="rp-res-txt"><h3 id="rpResTitle"></h3><p id="rpResBody"></p><p class="rp-res-tip" id="rpResTip" hidden></p></div>
+      <div class="rp-res-act"><button class="btn ghost" id="rpRetry" type="button">Try again</button><button class="btn" id="rpNext" type="button">Continue</button></div>
+    </div>
+  </div>
+
+  <!-- End of the run -->
+  <section class="rp-done" id="rpDone" hidden>
+    <div class="rp-done-art" id="rpDoneArt"></div>
+    <div class="rp-done-main">
+      <h2 id="rpDoneTitle"></h2>
+      <p class="rp-done-sub" id="rpDoneSub"></p>
+      <ul class="rp-list" id="rpList"></ul>
+      <div class="rp-done-act"><button class="btn ghost" id="rpAgain" type="button">Practise again</button><button class="btn" id="rpMissed" type="button"></button><button class="btn" id="rpHome" type="button">Back to the path</button></div>
+    </div>
+  </section>
+</div>
+<script src="js/repeat-rules.js?v=1"></script>
+<script src="js/repeat.js?v=1"></script>
 <script src="dev-menu/dev-menu.js?v=4"></script> <!-- DEV MENU: testing only. Delete this line and the dev-menu folder when done. -->
 </body>
 </html>

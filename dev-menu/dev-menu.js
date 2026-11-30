@@ -20,7 +20,7 @@
 
   const PAGE = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
   const GROUPS = [
-    { page: 'index.html', title: 'Segments and path', items: [['segments', 'Segments'], ['welcome', 'Learning path']] },
+    { page: 'index.html', title: 'Segments and path', items: [['segments', 'Segments'], ['welcome', 'Learning path'], ['repeat', 'Listen and repeat']] },
     { page: 'index.html', title: 'Stage 4 · Key Words', items: [['intro', 'Start screen'], ['greetings', '1 · Greetings'], ['farewells', '2 · Farewells'], ['compare', '3 · Arrive or leave'], ['match', '4 · Word Match'], ['sprint', '5 · Scenario Sprint'], ['end', 'Your result']] },
     { page: 'reading.html', title: 'Stage 5 · Reading Card', items: [['read', 'Reading'], ['readq', 'Questions'], ['readdone', 'Reading done']] },
     { page: 'quick-check.html', title: 'Stage 8 · Quick Check', items: [['check', 'Questions'], ['checkdone', 'Done']] },
@@ -30,6 +30,7 @@
 
   /* move on this page: a hidden data-go button, clicked; tried again if the page was busy animating */
   function jumpHere(screen, tries = 0) {
+    if (screen === 'repeat') { jumpHere('welcome'); setTimeout(() => window.RepeatAfter && window.RepeatAfter.open(), 1300); return; }   // an overlay on the learning path
     if (view() === screen) return;
     const b = document.createElement('button');
     b.type = 'button';
