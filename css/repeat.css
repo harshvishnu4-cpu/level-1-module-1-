@@ -235,3 +235,39 @@
 .screen[data-screen="welcome"]>.work.dial-work{position:relative}
 .dial-work>.rp-entry{position:absolute;z-index:3;right:clamp(16px,3vw,44px);bottom:clamp(14px,3vh,30px);width:min(360px,calc(100% - 32px));margin:0}
 @media (max-width:37.49em){.dial-work>.rp-entry{position:static;flex:none;width:auto;margin:14px 16px 20px}}
+
+/* =========================================================
+   Make a sentence, and Bolo's live reactions
+   ========================================================= */
+/* the situation, the blanks and the loose words */
+.rp-cue{margin:8px 0 0;font:500 17px/1.45 var(--body);color:#4a5060}
+.rp-text.is-make{margin:14px 0 18px;line-height:1.6}
+.rp-slot{display:inline-block;min-width:calc(var(--n,4)*.48em + .7em);border-bottom:3px solid #c9cdd5;border-radius:0;line-height:1.15}
+.rp-slot.bad{border-bottom-color:var(--rp-bad)}
+.rp-w.pop{display:inline-block;animation:rpWord .34s cubic-bezier(.3,1.5,.5,1)}
+@keyframes rpWord{from{opacity:.2;transform:translateY(10px) scale(.8)}to{opacity:1;transform:none}}
+.rp-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.rp-word{height:42px;padding:0 16px;border:1.5px solid #e7e9ee;border-radius:14px;background:#fff;color:#16181d;font:600 18px var(--body);cursor:pointer;
+  box-shadow:0 3px 0 #c9cdd5;transition:transform .15s,box-shadow .15s,opacity .25s}
+.rp-word:hover{transform:translateY(-1px);box-shadow:0 4px 0 #c9cdd5}
+.rp-word:active,.rp-word.used{transform:translateY(3px);box-shadow:0 0 0 #c9cdd5}
+.rp-word.used{opacity:.38}
+.rp-word:focus-visible{outline:3px solid var(--accent-ring);outline-offset:3px}
+
+/* a right word: a quick nod and a smile. A word that doesn't fit: a look and a small tilt */
+.bolo.nod[data-mood] .bolo-all{animation:boloNod .42s ease-out}
+.bolo.nod[data-mood] .m-o{display:none}
+.bolo.nod[data-mood] .m-smile{display:block}
+@keyframes boloNod{0%,100%{transform:rotate(4deg)}45%{transform:rotate(4deg) translateY(8px) scale(1.04,.95)}}
+.bolo.hmm[data-mood] .bolo-all{animation:boloHmm .48s ease-out}
+.bolo.hmm[data-mood] .bolo-pupils{transform:translate(-4px,-3px)}
+@keyframes boloHmm{0%,100%{transform:rotate(4deg)}50%{transform:rotate(-5deg)}}
+
+/* saying the learner's words back: a fast mouth, happy eyes, arms out, a wiggle */
+.bolo[data-mood="parrot"] .m-talk{display:block;transform-box:fill-box;transform-origin:50% 30%;animation:boloTalk .15s ease-in-out infinite alternate}
+.bolo[data-mood="parrot"] .bolo-eyes-happy{display:block}
+.bolo[data-mood="parrot"] .bolo-eyes{display:none}
+.bolo[data-mood="parrot"] .bolo-all{animation:boloWiggle .42s ease-in-out infinite alternate}
+.bolo[data-mood="parrot"] .bolo-arm-l{transform:rotate(75deg)}
+.bolo[data-mood="parrot"] .bolo-arm-r{transform:rotate(-75deg)}
+@keyframes boloWiggle{from{transform:rotate(-5deg)}to{transform:rotate(5deg) translateY(-6px)}}

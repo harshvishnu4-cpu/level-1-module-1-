@@ -16,7 +16,7 @@
 <script src="js/motion.js" defer></script>
 <script src="kit/commkit.js"></script>
 <link rel="stylesheet" href="css/kw.css?v=20261127f">
-<link rel="stylesheet" href="css/repeat.css?v=1">
+<link rel="stylesheet" href="css/repeat.css?v=2">
 </head>
 <body data-kind="speak" data-view="welcome">
 
@@ -2510,7 +2510,9 @@ init();
       </div>
       <div class="rp-bubble">
         <div class="rp-kind" id="rpKind">Sentence</div>
+        <p class="rp-cue" id="rpCue" hidden></p>
         <p class="rp-text" id="rpText" lang="en"></p>
+        <div class="rp-chips" id="rpChips" aria-label="Words to use" hidden></div>
         <div class="rp-tools">
           <button class="rp-chip" id="rpSay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>Hear it again</button>
           <button class="rp-chip" id="rpSlow" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Slower</button>
@@ -2547,7 +2549,7 @@ init();
   </section>
 </div>
 <script src="js/repeat-rules.js?v=1"></script>
-<script src="js/repeat.js?v=1"></script>
+<script src="js/repeat.js?v=2"></script>
 <script src="dev-menu/dev-menu.js?v=4"></script> <!-- DEV MENU: testing only. Delete this line and the dev-menu folder when done. -->
 </body>
 </html>
