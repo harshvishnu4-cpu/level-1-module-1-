@@ -271,3 +271,18 @@
 .bolo[data-mood="parrot"] .bolo-arm-l{transform:rotate(75deg)}
 .bolo[data-mood="parrot"] .bolo-arm-r{transform:rotate(-75deg)}
 @keyframes boloWiggle{from{transform:rotate(-5deg)}to{transform:rotate(5deg) translateY(-6px)}}
+
+/* =========================================================
+   Free talk: the learner's own sentence, and the corrected one
+   ========================================================= */
+.rp-text.is-free{margin-top:12px;font-size:clamp(23px,2.7vw,32px);min-height:1.3em}
+.rp-text.is-free:empty::before{content:"…";color:#c9cdd5}
+.rp-text.is-free .rp-w.good{border:0}
+.rp-fix{margin:-4px 0 16px;padding:12px 16px;border-radius:14px;background:var(--rp-good-soft);color:var(--rp-good-ink);font:500 clamp(20px,2.3vw,27px)/1.35 var(--body)}
+.rp-fix::before{content:"Say it like this";display:block;margin-bottom:3px;font:600 13px var(--body);opacity:.8}
+.rp-fix b{display:inline;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+/* phone: two long buttons sit one above the other, the main one first */
+@media (max-width:720px){
+  .rp-res-act{flex-wrap:wrap-reverse}
+  .rp .rp-res-act .btn{flex:1 1 100%}
+}

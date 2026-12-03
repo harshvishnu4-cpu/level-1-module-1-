@@ -53,14 +53,16 @@
   const NO_TIMING = { speakSecs:0, measured:false, pauses:[], longPauses:0 };
 
   const view = $("repeatView"); if (!view) return;
-  const bolo = $("bolo"), textEl = $("rpText"), heardEl = $("rpHeard"), cueEl = $("rpCue"), chipsEl = $("rpChips");
-  const st = { open:false, queue:[], q:0, results:{}, phase:"idle", L:null, utt:null, timers:{}, best:null, reveal:false, pa:null };
+  const bolo = $("bolo"), textEl = $("rpText"), heardEl = $("rpHeard"), cueEl = $("rpCue"), chipsEl = $("rpChips"), fixEl = $("rpFix");
+  const st = { open:false, queue:[], q:0, results:{}, phase:"idle", L:null, utt:null, timers:{}, best:null, reveal:false, pa:null, free:true, freeItem:null, said:0 };
   // the learner's own voice is recorded for Bolo to play back. Phones can't record and recognise at once, so there Bolo uses the browser voice.
   const CAN_REC = !!(navigator.mediaDevices && window.MediaRecorder) && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const clean = w => w.toLowerCase().replace(/[^a-z']/g, "");
   const words = t => t.split(/\s+/).filter(Boolean);
 
-  const item = () => RP_ITEMS[st.queue[st.q]];
+  // free talk has one item at a time, made as it goes; the practice rounds take theirs from RP_ITEMS
+  const item = () => st.free ? st.freeItem : RP_ITEMS[st.queue[st.q]];
+  const result = () => st.free ? st.freeItem.res : st.results[st.queue[st.q]];
   const lang = () => ($("srLang") && $("srLang").value) || "en-IN";
   const later = (name, fn, ms) => { clearTimeout(st.timers[name]); st.timers[name] = setTimeout(fn, ms); };
   const cancel = (...names) => names.forEach(n => clearTimeout(st.timers[n]));
@@ -110,7 +112,7 @@
     if (!TTS){ if (!inResult){ setPhase("ready"); note(it.cue ? "Read the situation, then tap the mic and say your sentence." : "This browser can't read it out. Read the words in the bubble, then tap the mic."); } return; }
     const mood = bolo.dataset.mood;
     if (inResult) bolo.dataset.mood = "talk"; else { note(""); setPhase("speaking"); }
-    sayText(shown ? it.text : it.cue, { slow, word: shown ? spokenWord : null,
+    sayText(shown ? it.text : it.cue, { slow, word: shown && !it.free ? spokenWord : null,
       done: () => { if (st.phase === "speaking") setPhase("ready"); else if (st.phase === "result" && bolo.dataset.mood === "talk") bolo.dataset.mood = mood; } });
   }
   function spokenWord(k){ textEl.querySelectorAll(".rp-w").forEach((w, i) => w.classList.toggle("now", i === k)); }
@@ -166,6 +168,7 @@
       for (let i = 0; i < e.results.length; i++){ const r = e.results[i]; if (r.isFinal) L.segs.push(Array.from(r, a => a.transcript)); else L.interim += r[0].transcript + " "; }
       const said = topText(L); if (!said) return;
       cancel("nospeech");
+      if (item().free){ paintFree(L, said); later("silence", () => stopListening(), 1800); return; }
       // light up the words as they are heard; stop soon after the last one, or after a short silence
       // (this app's align() takes plain words for what was said and calls a right word "match")
       const hyp = tokenize(said).map(t => t.w), ops = align(ref, hyp), ok = new Set(), okTok = ops.filter(o => o.op === "match");
@@ -212,7 +215,7 @@
       note(SR_ERR[L.err] || (L.err && L.err !== "no-speech" && L.err !== "aborted" ? "Speech recognition failed. Tap the mic to try again." : "I didn't hear anything. Tap the mic and say it again."), "warn");
       return;
     }
-    check(cands, L.clip);
+    if (item().free) checkFree(cands[0], L.clip); else check(cands, L.clip);
   }
 
   /* ---------- checking and the result bar ---------- */
@@ -224,9 +227,9 @@
     cands.forEach(c => [it.text, ...(it.also || [])].forEach(ans => scored.push({ said:c, ans, R:scoreReadAloud({ text:ans }, c, NO_TIMING) })));
     scored.sort((a, b) => a.R.errs.length - b.R.errs.length || a.R.weighted - b.R.weighted);
     const { said, ans, R } = scored[0], pass = R.errs.length === 0;
-    const res = st.results[st.queue[st.q]];
+    const res = result(), free = st.free;
     res.tries++; if (pass) res.pass = true;
-    const last = st.q === st.queue.length - 1, giveUp = !pass && res.tries >= MAX_TRIES;
+    const last = !free && st.q === st.queue.length - 1, giveUp = !pass && res.tries >= MAX_TRIES;
     st.reveal = !make || pass || giveUp;
 
     // colour the sentence: what was right, missed, changed or added.
@@ -270,9 +273,9 @@
     parrot(said, clip, () => {
       paint();
       showResult({ pass, title, body, tip,
-        main: pass ? (last ? "See results" : "Continue") : giveUp ? (last ? "See results" : "Move on") : "Try again",
+        main: pass || giveUp ? (free ? "Say something new" : last ? "See results" : pass ? "Continue" : "Move on") : "Try again",
         mainDo: pass || giveUp ? next : retry,
-        alt: pass ? "" : giveUp ? "Try again" : (last ? "Finish" : "Skip for now"),
+        alt: pass ? "" : giveUp ? "Try again" : free ? "Say something new" : (last ? "Finish" : "Skip for now"),
         altDo: giveUp ? retry : next });
       chime(pass);
       if (make && giveUp) later("model", () => speak(false), 800);   // Bolo says the right sentence
@@ -301,6 +304,125 @@
     } catch(e){}
   }
 
+  /* ---------- free talk: say anything, Bolo says it back and checks the grammar ---------- */
+  // The grammar check has two parts. The rules below and js/answer-scoring.js run on the device.
+  // When GRAMMAR_ONLINE is true the sentence (text only) is also sent to the free LanguageTool service,
+  // which finds many more mistakes. It needs no key. Set it to false to keep everything on the device.
+  const GRAMMAR_ONLINE = true;
+  const TOPICS = ["Say any sentence. I will say it back and check the grammar.", "Tell me what you did yesterday.", "Tell me about your family.",
+    "What do you do every morning?", "Tell me about your work or your studies.", "What will you do tomorrow?"];
+  const S3 = { go:"goes", have:"has", do:"does", study:"studies", teach:"teaches", watch:"watches" };
+  const BASE = { went:"go", came:"come", saw:"see", ate:"eat", did:"do", took:"take", made:"make", bought:"buy", met:"meet", gave:"give", got:"get", told:"tell", said:"say" };
+  const ING = w => (/e$/.test(w) ? w.slice(0, -1) : w) + "ing";
+  const LOCAL = [
+    { re:/(?<!\b(?:do|does|did|will|can|could|should|would|may|might|must|let|lets|make|made|help|saw|see|and)\s)\b(he|she|it)\s+(go|have|do|like|want|need|work|live|play|come|eat|know|say|make|take|get|study|teach|watch|love|speak)\b/gi,
+      fix:m => `${m[1]} ${S3[m[2].toLowerCase()] || m[2] + "s"}`, msg:"With he, she or it, the action word takes “s” or “es”." },
+    { re:/(?<!\band\s)\b(I)\s+(is|are)\b/g, fix:() => "I am", msg:"With “I”, use “am”." },
+    { re:/(?<!\band\s)\b(you|we|they)\s+(is|am)\b/gi, fix:m => `${m[1]} are`, msg:"With you, we and they, use “are”." },
+    { re:/(?<!\band\s)\b(he|she|it)\s+(are|am)\b/gi, fix:m => `${m[1]} is`, msg:"With he, she and it, use “is”." },
+    { re:/\b(did(?:n't| not)?)\s+(went|came|saw|ate|did|took|made|bought|met|gave|got|told|said)\b/gi, fix:m => `${m[1]} ${BASE[m[2].toLowerCase()]}`, msg:"After “did” or “didn’t”, use the simple form of the action word." },
+    { re:/\b(am|is|are|was|were)\s+(go|come|work|live|eat|play|study|learn|read|write|speak|watch)\b/gi, fix:m => `${m[1]} ${ING(m[2])}`, msg:"After am, is, are, was or were, the action word ends in “-ing”." },
+  ];
+  // what was heard, written as a sentence: a capital at the start, "I", and a full stop or question mark
+  const asSentence = s => {
+    s = s.trim().replace(/\bi\b/g, "I"); s = s.charAt(0).toUpperCase() + s.slice(1);
+    return /[.!?]$/.test(s) ? s : s + (/^(what|where|when|why|who|how|do|does|did|is|are|am|can|could|will|would|should)\b/i.test(s) ? "?" : ".");
+  };
+  function deviceHits(text){
+    const hits = [];
+    LOCAL.forEach(r => { r.re.lastIndex = 0; let m; while ((m = r.re.exec(text))) hits.push({ index:m.index, length:m[0].length, repl:r.fix(m), msg:r.msg }); });
+    if (window.AnswerScore) try {
+      window.AnswerScore.grammarHits(text, { written:false }).filter(h => h.kind === "grammar").forEach(h => {
+        if (h.index !== undefined) hits.push({ index:h.index, length:h.length, repl:h.repl, msg:h.msg });
+        else { const at = text.indexOf(h.quote); if (at >= 0) hits.push({ index:at, length:h.quote.length, repl:h.fix, msg:h.msg }); }
+      });
+    } catch(e){}
+    return hits;
+  }
+  async function onlineHits(text){
+    if (!GRAMMAR_ONLINE || !navigator.onLine) return null;
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4500);
+    try {
+      const r = await fetch("https://api.languagetool.org/v2/check", { method:"POST", signal:ac.signal, headers:{ "Content-Type":"application/x-www-form-urlencoded" },
+        body:new URLSearchParams({ text, language:"en-GB", disabledCategories:"CASING,PUNCTUATION,TYPOGRAPHY,TYPOS,STYLE,REDUNDANCY" }) });
+      if (!r.ok) return null;
+      return (await r.json()).matches.filter(m => m.replacements && m.replacements.length)
+        .map(m => ({ index:m.offset, length:m.length, repl:(m.replacements.find(x => !/^brethren$/i.test(x.value)) || m.replacements[0]).value, msg:m.message }));
+    } catch(e){ return null; } finally { clearTimeout(t); }
+  }
+  // -> { text, edits:[{ index, length, repl, msg }], corrected, online }
+  async function grammar(said){
+    const text = asSentence(said), online = await onlineHits(text), edits = [];
+    [...deviceHits(text), ...(online || [])].sort((a, b) => a.index - b.index || b.length - a.length)
+      .forEach(h => { const p = edits[edits.length - 1]; if (!p || h.index >= p.index + p.length) edits.push(h); });
+    let corrected = text; edits.slice().reverse().forEach(e => { corrected = corrected.slice(0, e.index) + e.repl + corrected.slice(e.index + e.length); });
+    return { text, edits, corrected, online:!!online };
+  }
+  const marked = (text, edits, old) => { let out = "", at = 0;
+    edits.forEach(e => { out += esc(text.slice(at, e.index)) + (old ? `<span class="rp-w bad">${esc(text.slice(e.index, e.index + e.length))}</span>` : `<b>${esc(e.repl)}</b>`); at = e.index + e.length; });
+    return out + esc(text.slice(at)); };
+
+  function freeRound(){
+    st.freeItem = { free:true, cue:TOPICS[st.said % TOPICS.length], text:"", res:{ pass:false, tries:0 } }; st.reveal = false;
+    $("rpResult").hidden = true; note(""); fixEl.hidden = true;
+    $("rpTitle").textContent = "Talk to Bolo"; $("rpKind").textContent = "Say any sentence";
+    cueEl.hidden = false; cueEl.textContent = st.freeItem.cue;
+    chipsEl.hidden = true; chipsEl.innerHTML = "";
+    textEl.classList.remove("is-word", "is-make"); textEl.classList.add("is-free"); textEl.innerHTML = "";
+    renderProgress(); setPhase("idle");
+    const scene = $("rpScene"); scene.classList.remove("pop"); void scene.offsetWidth; scene.classList.add("pop");
+    later("start", () => speak(false), 550);
+  }
+  // the words in the bubble while the learner is speaking: each new word pops in and Bolo nods
+  function paintFree(L, said){
+    const ws = words(said);
+    textEl.innerHTML = ws.map((w, i) => `<span class="rp-w${i >= L.hypN ? " pop" : ""}">${esc(w)}</span>`).join(" ");
+    if (ws.length > L.hypN) react("nod");
+    L.hypN = ws.length;
+  }
+  function checkFree(said, clip){
+    cancel("start"); hush();
+    const it = item(), found = grammar(said);   // the check runs while Bolo says it back
+    st.said++; renderProgress();
+    textEl.innerHTML = words(said).map(w => `<span class="rp-w">${esc(w)}</span>`).join(" ");
+    note("");
+    parrot(said, clip, async () => {
+      setPhase("checking");
+      const g = await found;
+      if (!st.open || item() !== it) return;
+      const n = g.edits.length, q = s => "“" + esc(s) + "”";
+      it.text = g.corrected; st.reveal = true;   // "Hear it again" now says the correct sentence
+      if (!n){
+        textEl.innerHTML = `<span class="rp-w good">${esc(g.text)}</span>`;
+        showResult({ pass:true, title:["No mistake found", "That sounds right!", "Good sentence!"][st.said % 3], body:"Bolo did not find a grammar mistake in this sentence.", tip:"", main:"Say something new", mainDo:next, alt:"" });
+        chime(true); return;
+      }
+      textEl.innerHTML = marked(g.text, g.edits, true);
+      fixEl.innerHTML = marked(g.text, g.edits, false); fixEl.hidden = false;
+      const why = g.edits.slice(0, 1).map(e => `${q(g.text.slice(e.index, e.index + e.length))} should be ${q(e.repl)}. ${esc(e.msg)}`).join(" ") + (n > 1 ? " The other fixes are underlined above." : "");
+      showResult({ pass:false, title:n === 1 ? "One thing to fix" : n + " things to fix", body:why, tip:"",
+        main:"Say it the right way", mainDo:() => fixRound(g.corrected, g.edits[0].msg), alt:"Say something new", altDo:next });
+      chime(false);
+      later("model", () => { const mood = bolo.dataset.mood; bolo.dataset.mood = "talk"; sayText(g.corrected, { done:() => { if (st.phase === "result") bolo.dataset.mood = mood; } }); }, 800);
+    });
+  }
+  // after a mistake: the learner says the corrected sentence, checked like any say-it-back round
+  function fixRound(text, tip){
+    hush();
+    st.freeItem = { fix:true, kind:"Sentence", text, tip, res:{ pass:false, tries:0 } }; st.reveal = false;
+    $("rpResult").hidden = true; note(""); fixEl.hidden = true; cueEl.hidden = true;
+    $("rpTitle").textContent = "Now say it the right way"; $("rpKind").textContent = "The correct sentence";
+    textEl.classList.remove("is-free"); resetWords(); setPhase("idle");
+    later("start", () => speak(false), 300); $("rpMic").focus({ preventScroll:true });
+  }
+  function startFree(){
+    st.free = true; st.said = 0;
+    view.classList.remove("is-done"); $("rpDone").hidden = true; $("rpStage").hidden = false; $("rpDock").hidden = false;
+    $("rpScene").prepend(bolo); modeUI();
+    freeRound();
+  }
+  function modeUI(){ $("rpSkip").hidden = st.free; $("rpMode").textContent = st.free ? "Or try the practice rounds" : "Or talk freely with Bolo"; }
+
   /* ---------- rounds ---------- */
   // the phrase in the bubble. In a make-a-sentence round each word is a blank until it is heard.
   function resetWords(){
@@ -328,6 +450,7 @@
     chipsEl.querySelectorAll(".rp-word").forEach(c => { const k = +c.dataset.slot; c.classList.toggle("used", k >= 0 && (!ok || ok.has(k))); });
   }
   function renderProgress(){
+    if (st.free){ $("rpProg").innerHTML = ""; $("rpCount").textContent = st.said + " said"; return; }
     const n = st.queue.length;
     $("rpProg").innerHTML = st.queue.map((k, i) => `<i class="${i < st.q ? (st.results[k].pass ? "done" : "skip") : i === st.q ? "now" : ""}"></i>`).join("");
     $("rpProg").setAttribute("aria-valuenow", st.q); $("rpProg").setAttribute("aria-valuemax", n);
@@ -349,10 +472,12 @@
   function retry(){ hush(); st.reveal = false; $("rpResult").hidden = true; note(""); resetWords(); speak(false); $("rpMic").focus({ preventScroll:true }); }
   function next(){
     cancel("start"); stopListening(true); hush();
+    if (st.free){ freeRound(); $("rpMic").focus({ preventScroll:true }); return; }
     if (st.q < st.queue.length - 1){ st.q++; round(); $("rpMic").focus({ preventScroll:true }); }
     else finishRun();
   }
   function start(queue){
+    st.free = false; fixEl.hidden = true; textEl.classList.remove("is-free"); modeUI();
     st.queue = queue && queue.length ? queue : RP_ITEMS.map((_, i) => i);
     st.q = 0; st.results = {}; st.queue.forEach(k => st.results[k] = { pass:false, tries:0 });
     view.classList.remove("is-done"); $("rpDone").hidden = true; $("rpStage").hidden = false; $("rpDock").hidden = false;
@@ -393,7 +518,7 @@
     BEHIND().forEach(el => el.inert = true);
     view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
     if (TTS) speechSynthesis.getVoices();
-    start(); $("rpMic").focus({ preventScroll:true });
+    startFree(); $("rpMic").focus({ preventScroll:true });
   }
   function close(){
     if (!st.open) return;
@@ -405,7 +530,7 @@
   }
   function renderEntry(){
     const s = $("rpEntrySub"); if (!s) return;
-    s.textContent = st.best === null ? `Say it back, then make sentences · ${RP_ITEMS.length} rounds` : `Best ${st.best} of ${RP_ITEMS.length} · practise again`;
+    s.textContent = st.best === null ? "Say anything. Bolo says it back and checks your grammar" : `Best ${st.best} of ${RP_ITEMS.length} · practise again`;
   }
 
   $("rpEntry") && ($("rpEntry").onclick = open);
@@ -422,6 +547,7 @@
     sayText(c.textContent);
   };
   $("rpSkip").onclick = next;
+  $("rpMode").onclick = () => { cancel("start"); stopListening(true); hush(); st.free ? start() : startFree(); $("rpMic").focus({ preventScroll:true }); };
 
   // Keys, while this screen is open: Space = mic (or the main button on a result), Esc = back.
   // Caught first so nothing underneath also fires.
@@ -439,5 +565,5 @@
 
   renderEntry();
   // entry: the home screen is redrawn often, so it asks for the card's line to be refreshed
-  window.RepeatAfter = { open, close, entry:renderEntry, items:RP_ITEMS, hear: text => { if (st.open && st.phase !== "done"){ stopListening(true); hush(); check([tidy(text)]); } } };
+  window.RepeatAfter = { open, close, entry:renderEntry, items:RP_ITEMS, hear: text => { if (st.open && st.phase !== "done"){ stopListening(true); hush(); item().free ? checkFree(tidy(text)) : check([tidy(text)]); } } };
 })();
